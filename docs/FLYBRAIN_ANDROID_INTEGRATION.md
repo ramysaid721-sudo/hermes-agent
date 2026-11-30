@@ -127,3 +127,35 @@ A browser listening on the phone's `127.0.0.1` cannot be reached by ChatGPT or t
 5. Keep the FlyBrain Bridge loopback-only and do not expose browser control remotely until the outbound queue/worker design has been implemented and security-reviewed.
 
 No action in this assessment modified the user's phone, installed a package, changed the production FlyBrain MCP service, or exposed a network port.
+
+
+### Follow-up status correction — 2026-11-30
+
+A further upstream issue check narrows the confidence level:
+
+- PR #158670 is confirmed merged on 2026-11-28; its upstream title is "Termux: messages no longer fail because Python lacks os.link".
+- PR #161337 is confirmed merged on 2026-11-29; its upstream title is "fix(termux): stage the bionic Python to load its own libpython".
+- Issue #160587, titled "Hermes Termux package is still broken", was closed only as a duplicate of #149266. The duplicate target #149266 remains open and contains no device-specific reproduction or release acceptance evidence. Closure of #160587 is therefore not evidence that the package is fixed.
+- Issues #155571 (missing `aiohttp` for configured API server) and #155572 (missing prebuilt dashboard `web_dist`) remain open in the upstream issue tracker. Their original reports concern the October 0.22.0 canary; whether the 2026-11-30 0.23.5 canary has these defects is not established.
+- The official Termux guide still displays the "currently broken" warning.
+
+The current canary repository metadata is cryptographically verifiable and includes post-fix code, but the available evidence does **not** justify describing Hermes Termux as generally fixed. It is a candidate for a controlled, reversible device test only. The first test should target core CLI/TUI and gateway basics, not dashboard/API-server features.
+
+### Added verifier script
+
+`scripts/termux-verify-hermes-canary.sh` was added to this branch. It:
+- checks the documented primary signing-key fingerprint;
+- verifies the canary `InRelease` signature in a temporary GPG home;
+- checks the ARM64 `Packages.gz` digest against the signed `InRelease`;
+- prints the authenticated `hermes-agent` package version, architecture, size, installed-size, filename, and package SHA256;
+- does not add APT sources, modify the user's keyring, download the .deb, install packages, or change FlyBrain.
+
+It requires `gpg`, `curl`, `python3`, `sha256sum`, `awk`, and `grep`. If GPG is absent, the script stops without making changes. The .deb payload is intentionally not downloaded; the package manager must enforce the hash from the authenticated index when and if installation is approved.
+
+Run only after GPG is available, and only when ready to verify the live repository:
+
+```bash
+bash ~/hermes-agent/scripts/termux-verify-hermes-canary.sh
+```
+
+If the repository checkout is not at `~/hermes-agent`, adjust only that path. The script's output is evidence about repository metadata, not proof of runtime compatibility.
