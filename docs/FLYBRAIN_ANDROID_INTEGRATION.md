@@ -76,3 +76,54 @@ Sources checked:
 - Upstream canary package report #139415: https://github.com/NousResearch/hermes-agent/issues/139415
 
 This status note records observed upstream documentation and issue reports, not a claim that the current package has been tested on the user's device.
+
+
+## Live package and local-browser assessment — 2026-11-30
+
+### Hermes Termux APT repository
+
+A live read of the official repository endpoints on 2026-11-30 established the following:
+
+- The documented `stable` InRelease endpoint returned HTTP 404.
+- The official `canary` InRelease endpoint returned HTTP 200 and advertised `hermes-canary`, architecture `aarch64`, dated 2026-11-30 07:37:57 UTC.
+- The canary package index advertised `hermes-agent 0.23.5~canary.20261130T065826Z-1`, package size 185,549,288 bytes, installed-size 865,748 KiB, and package SHA-256 `57e51c18cf394439d3b41eebcfda9d2e19dfb799e464ebb5cc15de1f6edd79ee`.
+- The canary public key was fetched independently. GPG reported primary fingerprint `C572B5FDD1A29CCFA9A912B6840B0848E139156D`, matching the fingerprint in the official documentation. GPG also reported a good signature on the live canary InRelease metadata.
+
+This verifies the signing key and the signed repository metadata. The .deb payload itself was not downloaded or independently hashed, and no installation or runtime test was performed on the user's phone. APT must still perform its normal signature and package-hash checks on-device. Do not disable signature verification.
+
+The official Termux guide still displays its warning that Termux is broken. Treat the current canary as a candidate for controlled device validation, not as a stable or fully supported release.
+
+### Relevant upstream fixes and remaining uncertainty
+
+- PR #158670 was merged on 2026-11-28 and adds Termux-safe fallbacks where Android Python omits `os.link`. This addresses a failure that previously caused every first inbound gateway turn to fail.
+- PR #161337 was merged on 2026-11-29 and changes the bundled bionic Python RUNPATH so it loads its own `libpython`, avoiding the earlier cross-version `LD_LIBRARY_PATH` collision with Termux Python.
+- The current canary package metadata is dated 2026-11-30, after those merges. This makes it a better candidate than the October package, but does not prove that every Termux runtime defect is resolved.
+- The upstream reports about missing `aiohttp` (#155571) and missing dashboard `web_dist` (#155572) were still open at the time of this assessment and were based on an earlier package. Their status in the 2026-11-30 payload remains unverified.
+
+### Local Chromium/CDP backend
+
+The user's `ramysaid721-sudo/termux-agent-browser` branch `fix/secure-termux-setup` is 19 commits ahead of its `main` branch. It contains a Tier 1 CDP-only setup that:
+- binds the CDP listener explicitly to `127.0.0.1`;
+- uses a dedicated automation profile rather than a personal browser profile;
+- avoids LAN/public binds and public tunnels;
+- includes read-only device diagnostics and a runit service with explicit loopback binding.
+
+Security caveat: its Termux Chromium launch uses `--no-sandbox`, which reduces renderer isolation. Keep the CDP listener loopback-only, use the dedicated profile, avoid untrusted downloads, and stop Chromium when not required. The richer Rust `agent-browser` build is not required for the first CDP test and should be deferred.
+
+The current Termux X11 package index advertises Chromium 158.0.8127.88 (164,284,184-byte package; 678,220 KiB installed-size). A dependency-closure estimate from the current main/X11 package indexes gives roughly 290 MB of downloads and 1.32 GiB installed before accounting for packages already present and APT's alternative-dependency resolution. This is an estimate, not the exact transaction plan. Combined with Hermes' advertised installed-size, the phone's reported 13 GB free appears sufficient, but the exact APT transaction should be reviewed before installing Chromium.
+
+### FlyBrain remote-control boundary
+
+The FlyBrain production MCP endpoint remains a public, read-only research interface for search and HTTPS extraction. Its protected `browser_run_task` capability is not active because a persistent browser worker, model endpoint, and durable queue have not been provisioned.
+
+A browser listening on the phone's `127.0.0.1` cannot be reached by ChatGPT or the Vercel serverless function. Do not solve this with `0.0.0.0`, port forwarding, or a public tunnel. A future remote-control design must use an outbound-only phone worker, per-device scoped authentication, a durable task queue, explicit action policy, and auditable results. The current Vercel ephemeral filesystem is not a durable queue.
+
+### Controlled next stage
+
+1. On-device, install only the missing signature-verification utility if needed; do not add the repository until the canary key fingerprint has been checked against the expected value.
+2. Configure the signed canary repository, refresh APT metadata, and inspect the candidate version, download size, and transaction plan before installing Hermes.
+3. Validate Hermes core/TUI and gateway on-device before attempting Chromium.
+4. Install only the Tier 1 Chromium/CDP backend after reviewing the exact APT transaction and free space; do not build the Rust CLI yet.
+5. Keep the FlyBrain Bridge loopback-only and do not expose browser control remotely until the outbound queue/worker design has been implemented and security-reviewed.
+
+No action in this assessment modified the user's phone, installed a package, changed the production FlyBrain MCP service, or exposed a network port.
