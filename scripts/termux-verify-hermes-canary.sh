@@ -9,7 +9,7 @@ EXPECTED_FINGERPRINT="C572B5FDD1A29CCFA9A912B6840B0848E139156D"
 INDEX_PATH="main/binary-aarch64/Packages.gz"
 
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
-for cmd in curl gpg gpgv python3 sha256sum awk; do
+for cmd in curl gpg python3 sha256sum awk grep; do
   command -v "$cmd" >/dev/null 2>&1 || fail "Missing required command: $cmd"
 done
 
