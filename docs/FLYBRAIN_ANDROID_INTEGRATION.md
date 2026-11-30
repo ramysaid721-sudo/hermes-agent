@@ -110,7 +110,7 @@ The user's `ramysaid721-sudo/termux-agent-browser` branch `fix/secure-termux-set
 
 Security caveat: its Termux Chromium launch uses `--no-sandbox`, which reduces renderer isolation. Keep the CDP listener loopback-only, use the dedicated profile, avoid untrusted downloads, and stop Chromium when not required. The richer Rust `agent-browser` build is not required for the first CDP test and should be deferred.
 
-The current Termux X11 package index advertises Chromium 158.0.8127.88 (164,284,184-byte package; 678,220 KiB installed-size). A dependency-closure estimate from the current main/X11 package indexes gives roughly 290 MB of downloads and 1.32 GiB installed before accounting for packages already present and APT's alternative-dependency resolution. This is an estimate, not the exact transaction plan. Combined with Hermes' advertised installed-size, the phone's reported 13 GB free appears sufficient, but the exact APT transaction should be reviewed before installing Chromium.
+The current Termux X11 package index advertises Chromium 158.0.8127.88 (164,284,184-byte package; 678,220 KiB installed-size). A deliberately conservative dependency-closure estimate from the current main/X11 package indexes gives roughly 290 MB of downloads and 1.32 GiB installed before accounting for packages already present. The estimate treats dependency alternatives conservatively and can overstate the actual APT transaction; the device-side `apt-get -s` plan is authoritative. Combined with Hermes' advertised installed-size, the phone's reported 13 GB free appears sufficient, but the exact APT transaction should be reviewed before installing Chromium.
 
 ### FlyBrain remote-control boundary
 
@@ -155,7 +155,18 @@ It requires `gpg`, `curl`, `python3`, `sha256sum`, `awk`, and `grep`. If GPG is 
 Run only after GPG is available, and only when ready to verify the live repository:
 
 ```bash
-bash ~/hermes-agent/scripts/termux-verify-hermes-canary.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/ramysaid721-sudo/hermes-agent/flybrain-android-integration/scripts/termux-verify-hermes-canary.sh)
 ```
 
 If the repository checkout is not at `~/hermes-agent`, adjust only that path. The script's output is evidence about repository metadata, not proof of runtime compatibility.
+
+
+### Updated browser setup branch
+
+The companion `termux-agent-browser` fork now has a separate branch, `flybrain-hermes-safe-cdp`, based on the prior `fix/secure-termux-setup` work:
+
+https://github.com/ramysaid721-sudo/termux-agent-browser/tree/flybrain-hermes-safe-cdp
+
+This branch changes the Tier 1 setup so its default action is a read-only package plan; installation requires an explicit `install` command and typing `INSTALL` after reviewing APT's simulated transaction. It also gives Chromium its own runsvdir root, preventing the setup from starting unrelated services under Termux's global service directory. The Hermes config example was reduced to current browser keys (`cdp_url`, `cloud_provider`, `inactivity_timeout`, `command_timeout`). A GitHub Actions workflow was added for Bash syntax, ShellCheck, and local-only CDP checks; its execution result has not yet been independently confirmed.
+
+The branch still uses Chromium's `--no-sandbox` flag because that is the current Termux launch approach in this fork. This materially reduces renderer isolation. The browser must remain bound to `127.0.0.1`, use the dedicated profile, and not be used to open untrusted downloads or personal browsing sessions. Do not expose port 9222 or connect it to a cloud endpoint.
